@@ -1,0 +1,43 @@
+name: Test packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: ${{ matrix.package }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, package: commonlibsse-ng }
+          - { os: windows-latest, package: skse-menu-framework }
+          - { os: windows-latest, package: serde_hkx_ffi, rust: true }
+          - { os: ubuntu-latest, package: serde_hkx_ffi, rust: true }
+          - { os: macos-latest, package: serde_hkx_ffi, rust: true }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+          actions-cache-folder: .xmake-cache
+
+      - if: ${{ matrix.rust }}
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Register this repository
+        run: xmake repo --add -g sard-repo ${{ github.workspace }}
+
+      # `xmake require` runs `on_install` and then `on_test` of the package.
+      - name: Install ${{ matrix.package }}
+        run: xmake require -y -v -D ${{ matrix.package }}
